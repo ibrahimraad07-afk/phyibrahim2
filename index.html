@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اختبار الشخصية – كواكب المزاج 3D</title>
+<style>
+body {margin:0; padding:0; font-family:'Cairo', sans-serif; background:#000; color:white; overflow:hidden;}
+#ui {
+  position:absolute; top:20px; left:50%; transform:translateX(-50%);
+  width:90%; max-width:600px; background:rgba(0,0,0,0.6);
+  border-radius:20px; padding:20px; text-align:center; backdrop-filter: blur(8px); z-index:5;
+}
+button { padding:12px 18px; margin-top:12px; background:#ff416c; border:none; color:white; border-radius:10px; cursor:pointer; font-size:1.1em; transition:0.3s; }
+button:hover{ transform:scale(1.05);}
+#planet-info { margin-top:15px; }
+#planet-name { font-size:1.5em; font-weight:bold; }
+#motivation { font-size:1.2em; color:#ffd700; text-shadow:1px 1px 5px #000; }
+canvas { display:block; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+<h2 id="title">اختبار الشخصية</h2>
+<p id="question"></p>
+<div id="answers"></div>
+<div id="result"></div>
+<div id="planet-info">
+  <div id="planet-name"></div>
+  <div id="motivation"></div>
+</div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// ========================= الأسئلة ===========================
+const questions = [
+  { q:"كيف تتعامل مع المواقف الصعبة؟", a:["تحليل منطقي","مشاعر قوية","تفكير خيالي","تفاعل اجتماعي"]},
+  { q:"شنو يلفت انتباهك أكثر؟", a:["تفاصيل دقيقة","الناس","الأفكار الجديدة","الأجواء"]},
+  { q:"شنو يريحك أكثر؟", a:["العزلة الهادئة","الضحك","الخيال","النشاط مع الآخرين"]},
+  { q:"شنو يوصفك؟", a:["منطقي","حساس","مبدع","اجتماعي"]},
+  { q:"وقت الفراغ تقضيه بـ؟", a:["تحليل/بحث","ناس/اجتماع","تفكير/ابتكار","استرخاء"]},
+  { q:"كيف تتعلم أفضل؟", a:["تجربة","مشاهدة","تفكير","مشاركة"]},
+  { q:"تفضل الأفلام؟", a:["وثائقي/علمي","رومانسي/درامي","خيالي/مغامرات","كوميدي/اجتماعي"]},
+  { q:"كيف تصف أسلوبك؟", a:["منظم","عاطفي","مبدع","اجتماعي"]},
+  { q:"ماذا تحب أكثر؟", a:["الهدوء","الموسيقى","الخيال","الأنشطة الجماعية"]},
+  { q:"كيف تتخذ القرارات؟", a:["تحليلية","عاطفية","خلاقة","تشاركية"]},
+  { q:"كيف تصف طاقتك؟", a:["منضبطة","حساسة","خيالية","حيوية"]},
+  { q:"أفضل طريقة للتعامل مع الآخرين؟", a:["موضوعية","حنونة","مبدعة","اجتماعية"]},
+];
+
+let current=0;
+let scores={ منطقي:0, حساس:0, خيالي:0, اجتماعي:0 };
+
+function showQuestion(){
+  if(current>=questions.length){ showResult(); return; }
+  document.getElementById("question").innerText=questions[current].q;
+  const answersDiv=document.getElementById("answers");
+  answersDiv.innerHTML="";
+  questions[current].a.forEach((ans,i)=>{
+    let btn=document.createElement("button");
+    btn.innerText=ans;
+    btn.onclick=()=>selectAnswer(i);
+    answersDiv.appendChild(btn);
+  });
+}
+
+function selectAnswer(i){
+  const r=Math.random();
+  if(i===0) scores.منطقي+=1+r;
+  if(i===1) scores.حساس+=1+r;
+  if(i===2) scores.خيالي+=1+r;
+  if(i===3) scores.اجتماعي+=1+r;
+  current++;
+  showQuestion();
+}
+
+// ===================== نتائج شخصية 7 أسطر ==========================
+const personalityResults={
+  "منطقي":[
+    ["شخص منطقي وعقلاني.","تحب التفاصيل الدقيقة.","تميل لحل المشكلات بذكاء.","تستمتع بالتخطيط.","تمتلك قدرة عالية على التحليل.","تسعى للمعرفة دائماً.","تخطط لمستقبلك بدقة."],
+    ["شخصية تحب التنظيم والانضباط.","تحب التفكير المنطقي قبل اتخاذ القرارات.","تستمتع بالتحديات الفكرية.","تمتلك حساً فنياً رائعاً.","تتعلم بسرعة.","تمتلك صبر ومثابرة.","تضع أهداف واضحة لكل يوم."]
+  ],
+  "حساس":[
+    ["شخص حساس وحنون.","تميل للتفكير العميق.","تحب التعبير عن نفسك من خلال الفن والكتابة.","تأخذ وقتك للتفكير قبل أي قرار.","تتأثر بالموسيقى والفن بسهولة.","تستمتع بالتفاصيل الصغيرة.","كل يوم تجربة جديدة لتكتشف نفسك."],
+    ["شخص حساس بطبيعته.","يهتم بمشاعر الآخرين.","يمتلك قدرة على التفهم.","يحب اللحظات الهادئة.","يتمتع بخيال واسع.","يستمتع بالفن والموسيقى.","يسعى لتطوير ذاته باستمرار."]
+  ],
+  "خيالي":[
+    ["شخص مبدع وخيالي.","تحب ابتكار الأشياء الجديدة.","تمتلك رؤية مختلفة.","تتفاعل مع الفن والموسيقى.","تستمتع باللحظات الإبداعية.","تحب التجارب الجديدة والمغامرات.","كل فكرة جديدة تثير اهتمامك."],
+    ["شخص مبدع وذو خيال واسع.","يحب التفكير خارج الصندوق.","يستمتع بالمغامرات والأفكار الجديدة.","يمتلك قدرة على الابتكار.","يحب الاستكشاف.","يتفاعل مع العالم بطريقة فريدة.","تسعى لتحقيق أفكارك بطريقة مميزة."]
+  ],
+  "اجتماعي":[
+    ["شخص اجتماعي ومرح.","تحب مشاركة اللحظات مع الآخرين.","تستمتع بالضحك والمغامرة.","تمتلك روح المبادرة.","تجعل من حولك سعداء.","تحب تكوين صداقات جديدة بسهولة.","تشارك طاقتك الإيجابية دائماً."],
+    ["شخص ودود ومحب للناس.","يستمتع بالتفاعل الاجتماعي.","يمتلك مهارات تواصل رائعة.","يحب مساعدة الآخرين.","يمتلك شخصية مرنة.","يحب بناء علاقات جديدة.","يسعى لنشر الطاقة الإيجابية حوله."]
+  ]
+};
+
+// ===================== الكواكب والعبارات ========================
+const physicsMotivation={
+"حساس":{planet:"نبتون", color:0x0000ff, message:"مزاجك اليوم يشبه نبتون الهادئ، دع طاقتك تتدفق نحو الأفضل 🌊"},
+"منطقي":{planet:"عطارد", color:0xff5500, message:"مزاجك اليوم يشبه عطارد السريع، ركز طاقتك لتنجز مهامك 🧲"},
+"خيالي":{planet:"المشتري", color:0xffaa00, message:"مزاجك اليوم يشبه المشتري المبدع، دع خيالك يسطع ✨"},
+"اجتماعي":{planet:"الأرض", color:0x00ff00, message:"مزاجك اليوم يشبه الأرض النابضة بالحياة، شارك طاقتك مع الآخرين 🌍"}
+};
+
+// ===================== عرض النتائج ===========================
+function showResult(){
+  // تحديد المزاج الأعلى
+  let maxScore = Math.max(scores.منطقي, scores.حساس, scores.خيالي, scores.اجتماعي);
+  let topTypes = [];
+  for (let type in scores){
+    if(scores[type]===maxScore) topTypes.push(type);
+  }
+  // إذا عدة أنواع متساوية، اختر واحد عشوائي
+  const mood = topTypes[Math.floor(Math.random()*topTypes.length)];
+
+  // اختيار نتيجة تحليل عشوائية ضمن المزاج
+  const resultsArray = personalityResults[mood];
+  const selectedResult = resultsArray[Math.floor(Math.random()*resultsArray.length)];
+
+  const resultDiv=document.getElementById("result");
+  resultDiv.innerHTML=selectedResult.join("<br><br>");
+  document.getElementById("answers").innerHTML="";
+  const btn=document.createElement("button");
+  btn.innerText="تحويل النتيجة إلى كوكب مزاجك 3D";
+  btn.onclick=()=>startPlanetaryExperience(mood);
+  resultDiv.appendChild(btn);
+  document.getElementById("planet-name").innerText="";
+  document.getElementById("motivation").innerText="";
+}
+
+// =================== 3D SCENE ===========================
+let scene,camera,renderer,objects=[];
+let controls;
+function init3D(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1000);
+  camera.position.z=8;
+  renderer=new THREE.WebGLRenderer({canvas:document.getElementById("canvas"),antialias:true});
+  renderer.setSize(window.innerWidth,window.innerHeight);
+
+  // اضاءة
+  const light=new THREE.PointLight(0xffffff,1);
+  light.position.set(10,10,10);
+  scene.add(light);
+
+  // نجوم خلفية
+  for(let i=0;i<500;i++){
+    const starGeo=new THREE.SphereGeometry(0.02,8,8);
+    const starMat=new THREE.MeshBasicMaterial({color:0xffffff});
+    const star=new THREE.Mesh(starGeo,starMat);
+    star.position.set((Math.random()*100)-50,(Math.random()*100)-50,(Math.random()*100)-50);
+    scene.add(star);
+  }
+
+  // تحكم بالماوس
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.enableZoom = true;
+
+  animate();
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  objects.forEach(o=>{ o.rotation.y+=0.01; });
+  controls.update();
+  renderer.render(scene,camera);
+}
+
+function clearScene(){ objects.forEach(o=>scene.remove(o)); objects=[]; }
+
+// =================== كواكب المزاج ===========================
+function startPlanetaryExperience(mood){
+  clearScene();
+  document.getElementById("ui").style.display="block";
+
+  const data = physicsMotivation[mood];
+  document.getElementById("planet-name").innerText = data.planet;
+  document.getElementById("motivation").innerText = data.message;
+
+  const geo=new THREE.SphereGeometry(mood==="خيالي"?2:1.5,32,32);
+  const mat=new THREE.MeshStandardMaterial({color:data.color});
+  const planet=new THREE.Mesh(geo,mat);
+  scene.add(planet);
+  objects.push(planet);
+}
+
+// =================== تشغيل ==========================
+init3D();
+showQuestion();
+</script>
+
+</body>
+</html>
